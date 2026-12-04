@@ -4,7 +4,7 @@ import android.annotation.SuppressLint;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.webkit.WebResourceError;
+import androidx.webkit.WebResourceErrorCompat;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -107,7 +107,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceErrorCompat error) {
                 super.onReceivedError(view, request, error);
                 // Only the main frame matters: if the app page itself
                 // cannot load, show a branded message instead of the
