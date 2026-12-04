@@ -8,11 +8,46 @@
          lives outside the space's routes and fails auth. -->
     <link rel="icon" href="data:," />
     <title>GoldLine</title>
+    <!-- Boot splash: inline styles + markup so the app NEVER opens to a
+         black void — not before the bundle loads, and not if the bundle
+         itself fails to load (e.g. an old APK whose WebView blocked the
+         module script from a file:// URL). React replaces this content
+         when it mounts; the watchdog below only fires if it never does. -->
+    <style>
+      html, body { background: #04161d; margin: 0; }
+      .gl-boot { min-height: 100vh; display: grid; place-items: center; background: #04161d; color: #e9f5f1; font-family: system-ui, sans-serif; }
+      .gl-boot-inner { text-align: center; padding: 24px; }
+      .gl-boot-mark { width: 72px; height: 72px; margin: 0 auto; border-radius: 999px; border: 2px solid #f2b33d; background: radial-gradient(circle at 35% 30%, #ffe9a8, #f2b33d 55%, #b97e14); display: grid; place-items: center; font-size: 34px; box-shadow: 0 0 28px rgba(242,179,61,.45); }
+      .gl-boot-name { margin: 16px 0 0; font-size: 26px; font-weight: 800; letter-spacing: .02em; }
+      .gl-boot-name span { color: #f2b33d; }
+      .gl-boot-msg { margin: 8px 0 0; font-size: 13px; color: #8fb3ab; }
+      .gl-boot-err { display: none; margin: 14px auto 0; max-width: 320px; font-size: 13px; line-height: 1.5; color: #e9f5f1; }
+    </style>
     
-  <link rel="stylesheet" crossorigin href="./assets/index-w30hkwan.css"><script type="module" crossorigin src="./assets/index-w86377jn.js"></script></head>
+  <link rel="stylesheet" crossorigin href="./assets/index-5f2s66y8.css"><script type="module" crossorigin src="./assets/index-8dych6rd.js"></script></head>
   <body>
-    <div
-      data-generated-space-root=""
-    ></div>
+    <div data-generated-space-root="">
+      <div class="gl-boot" id="gl-boot">
+        <div class="gl-boot-inner">
+          <div class="gl-boot-mark" aria-hidden="true">⚡</div>
+          <p class="gl-boot-name">Gold<span>Line</span></p>
+          <p class="gl-boot-msg" id="gl-boot-msg">Loading your points, games &amp; bets…</p>
+          <p class="gl-boot-err" id="gl-boot-err">GoldLine is taking too long to start. If you installed this from an APK, that copy is out of date — rebuild it with the latest project (Profile → Get the app) or open GoldLine on the web. Then reopen the app.</p>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Boot watchdog (plain script, runs even when the module bundle
+      // cannot): if React has not replaced the splash after 12s, say so
+      // in plain words instead of leaving a silent black/blank screen.
+      setTimeout(function () {
+        var boot = document.getElementById("gl-boot");
+        if (!boot) return;
+        var err = document.getElementById("gl-boot-err");
+        var msg = document.getElementById("gl-boot-msg");
+        if (err) err.style.display = "block";
+        if (msg) msg.textContent = "Still loading…";
+      }, 12000);
+    </script>
   </body>
 </html>

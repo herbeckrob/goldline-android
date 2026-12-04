@@ -18,8 +18,8 @@ android {
         applicationId 'com.herbeck.goldline'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
 
         // AdMob Application ID placeholder, consumed by AndroidManifest.xml
         // as ${adMobAppId} (com.google.android.gms.ads.APPLICATION_ID).
@@ -54,6 +54,11 @@ android {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
+    // WebViewAssetLoader: serves the bundled web app from the secure
+    // https://appassets.androidplatform.net origin so its ES-module
+    // bundle loads. (Loading it from file:// blocked the module script
+    // and produced a black screen — fixed in v1.1.)
+    implementation 'androidx.webkit:webkit:1.11.0'
     // Google Mobile Ads SDK (AdMob). 23.6.0 is a known published release;
     // check developers.google.com/admob/android/sdk for the latest.
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
