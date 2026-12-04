@@ -41,7 +41,22 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * GoldLine native shell — v1.3.
+ * GoldLine native shell — v1.4.
+ *
+ * v1.4 adds Stripe TEST-mode checkout returns. The Points shop's Buy
+ * buttons open the pack's Stripe Payment Link inside this WebView
+ * (buy.stripe.com navigations stay in-app). After a completed payment
+ * Stripe redirects to
+ *   https://appassets.androidplatform.net/payment-success?pack=<pack>&session=<id>
+ * which is NOT a real page — shouldOverrideUrlLoading intercepts it,
+ * stores the URL, reloads the app, and hands the URL to the page two
+ * ways: the GoldLinePay JavascriptInterface bridge
+ * (getPendingPayment(), read-and-clear) and a sessionStorage drop in
+ * onPageFinished plus the page's window.__goldlinePaymentReturn hook.
+ * The page claims the return through its claimStripePayment action,
+ * which grants ONCE per checkout session id. A cancelled checkout
+ * never produces this redirect, so nothing is granted. There is no
+ * Stripe secret key anywhere in this shell or the web bundle.
  *
  * Loads the bundled GoldLine web app from assets/public/ through
  * WebViewAssetLoader, which serves it from the secure https origin
@@ -91,9 +106,9 @@ import java.util.Map;
  *     when a real ad played to completion and earned the reward.
  * Unit IDs: DEBUG builds use Google's official test units so the
  * wiring can be verified on any device right now; RELEASE builds use
- * GoldLine's real units (same IDs as client/src/admob.ts). Real units
- * start serving automatically once the owner's AdMob account finishes
- * its review — no code change, no app update needed for that.
+ * GoldLine's real units (same IDs as client/src/admob.ts). The owner's
+ * AdMob account was approved on 2026-12-04, so release builds serve
+ * real ads with the IDs already in them.
  */
 public class MainActivity extends AppCompatActivity {
 
@@ -123,6 +138,9 @@ public class MainActivity extends AppCompatActivity {
     private InterstitialAd interstitialAd;
     private RewardedAd rewardedAd;
     private boolean rewardedEarned = false;
+    // Stripe payment-success URL waiting to be handed to the page
+    // (see the v1.4 note in the class docs). Empty when none pending.
+    private String pendingPaymentUrl = "";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -157,6 +175,9 @@ public class MainActivity extends AppCompatActivity {
 
         // The bridge the web layer uses for real ads (see class docs).
         webView.addJavascriptInterface(new AdsBridge(), "GoldLineAds");
+        // The bridge the web layer uses to claim Stripe checkout
+        // returns (see the v1.4 note in the class docs).
+        webView.addJavascriptInterface(new PayBridge(), "GoldLinePay");
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -212,12 +233,42 @@ public class MainActivity extends AppCompatActivity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
                 String host = url.getHost();
-                // Keep in-app navigation on the appassets origin inside
-                // the WebView; everything else follows the default.
                 if (host != null && host.equals("appassets.androidplatform.net")) {
+                    String path = url.getPath();
+                    if (path != null && path.startsWith("/payment-success")) {
+                        // Stripe TEST checkout finished and redirected
+                        // back. This URL is not a page — never load it
+                        // (it would 404 to a blank screen). Stash it,
+                        // reload the app, and hand it to the page,
+                        // which credits the purchase once per session.
+                        pendingPaymentUrl = url.toString();
+                        Log.d(TAG, "stripe payment return intercepted");
+                        view.loadUrl(APP_URL);
+                        return true;
+                    }
+                    // Keep in-app navigation on the appassets origin
+                    // inside the WebView.
                     return false;
                 }
+                // Everything else (buy.stripe.com checkout included)
+                // loads inside this WebView by default.
                 return super.shouldOverrideUrlLoading(view, request);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                // Second handoff path for a pending Stripe return: drop
+                // it where the page looks on startup. The page clears
+                // it when claimed, and the claim itself is once-only
+                // per session, so a duplicate drop is harmless.
+                if (!pendingPaymentUrl.isEmpty() && url != null && url.startsWith(APP_URL)) {
+                    String jsUrl = pendingPaymentUrl.replace("\\", "\\\\").replace("'", "\\'");
+                    view.evaluateJavascript(
+                            "try{sessionStorage.setItem('goldline.pendingPayment','" + jsUrl + "');"
+                                    + "if(window.__goldlinePaymentReturn)window.__goldlinePaymentReturn('" + jsUrl + "');}catch(e){}",
+                            null);
+                }
             }
 
             @Override
@@ -243,6 +294,20 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.loadUrl(APP_URL);
+    }
+
+    // ---------- Stripe: checkout return handoff ----------
+
+    /** The web layer's way to claim a Stripe payment return. Reading
+     *  clears the stored URL, so the return is handed over once; the
+     *  page's claim is additionally once-only per checkout session. */
+    public class PayBridge {
+        @JavascriptInterface
+        public String getPendingPayment() {
+            String url = pendingPaymentUrl;
+            pendingPaymentUrl = "";
+            return url;
+        }
     }
 
     // ---------- AdMob: banner / interstitial / rewarded ----------
@@ -277,8 +342,7 @@ public class MainActivity extends AppCompatActivity {
         public void showRewarded() {
             runOnUiThread(() -> {
                 if (rewardedAd == null) {
-                    // Nothing loaded (still loading, or no fill yet —
-                    // e.g. AdMob account still in review on release).
+                    // Nothing loaded (still loading, or no fill).
                     // Tell the page honestly: no reward without an ad.
                     sendRewardResult(false);
                     loadRewarded();
@@ -317,8 +381,8 @@ public class MainActivity extends AppCompatActivity {
         bannerAd.setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, AdSize.FULL_WIDTH));
         bannerAd.setAdListener(new AdListener() {
             @Override public void onAdFailedToLoad(@NonNull LoadAdError error) {
-                // No fill (e.g. account still in review): collapse the
-                // slot instead of leaving an empty box on screen.
+                // No fill: collapse the slot instead of leaving an
+                // empty box on screen.
                 Log.d(TAG, "banner failed to load: " + error.getMessage());
                 bannerSlot.setVisibility(View.GONE);
             }

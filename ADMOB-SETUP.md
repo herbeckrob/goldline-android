@@ -41,19 +41,18 @@ in-page placeholder boxes. IDs are under the owner's
   constants in `MainActivity.java`. On the open web (no native bridge)
   the app keeps its in-page ad flow; the native path is APK-only.
 
-## Account approval — what happens when it lands
+## Account approval — APPROVED 2026-12-04
 
-The AdMob account is currently **under review** (payment profile
-complete). Nothing about approval requires a code change or a new APK
-build:
+The AdMob account was **approved on 2026-12-04** (per the owner).
+Nothing about approval required a code change or a new APK build:
 
 - Debug (test-unit) builds keep showing test ads regardless.
 - Release builds already carry the real App ID + unit IDs, so the
-  moment AdMob approves the account and the ad units are active, the
-  same installed release APK starts receiving real ads automatically.
-- While the account is under review, real units may return "no fill" —
-  the app treats that honestly: banner slot collapses, rewarded taps
-  report that the ad didn't play and grant nothing.
+  installed release APK receives real ads automatically.
+- If a real unit ever returns "no fill", the app treats that honestly:
+  banner slot collapses, rewarded taps report that the ad didn't play
+  and grant nothing. Rewarded points land only when a real rewarded ad
+  plays to completion.
 
 ## app-ads.txt
 

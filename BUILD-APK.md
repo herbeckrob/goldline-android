@@ -71,7 +71,7 @@ for testing and direct-APK distribution.
 ## What's inside
 
 - **App:** `com.herbeck.goldline`, label "GoldLine", minSdk 24,
-  targetSdk 34, version 1.3 (4).
+  targetSdk 34, version 1.4 (5).
 - **Shell:** `MainActivity` — full-screen WebView that serves the bundled
   web app through `WebViewAssetLoader` from the secure https origin
   `https://appassets.androidplatform.net/assets/public/index.html`, with
@@ -129,3 +129,20 @@ for testing and direct-APK distribution.
   instantly on reopen while the feed refreshes in the background.
   **Anyone with an older APK must rebuild and reinstall — the fixes are
   in the native shell and the bundled page.**
+- **Stripe test checkout (v1.4):** the Points shop's Buy buttons open
+  the pack's real Stripe TEST-mode Payment Link inside the WebView.
+  After a completed payment Stripe redirects to
+  `https://appassets.androidplatform.net/payment-success?pack=<pack>&session=<id>`;
+  `MainActivity` intercepts that navigation (it is not a real page),
+  reloads the app, and hands the URL to the page through the
+  `GoldLinePay` bridge / sessionStorage. The page claims it through its
+  `claimStripePayment` action, which grants ONCE per checkout session
+  id (starter +1,000 pts, pro +3,000, goat +8,000, ad_free turns
+  Ad-Free on). Cancelling or closing checkout produces no redirect, so
+  nothing is granted and nothing is charged. There is no payment
+  backend, so the grant happens on the redirect return inside the app
+  and cannot be server-verified; no Stripe secret key exists anywhere
+  in the app or project — only the public Payment Link URLs. AdMob is
+  approved (2026-12-04), so the release build's real ad units serve
+  real ads; rewarded points still land only when a real rewarded ad
+  plays to completion.
