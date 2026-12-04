@@ -50,15 +50,124 @@ bash sync-web.sh
 
 The release build is signed with the debug keystore by default
 (`signingConfig` in `android/app/build.gradle`) so it installs anywhere
-for testing and direct-APK distribution.
+for testing and direct-APK distribution. When the keystore environment
+variables are set, the same build signs with the real upload keystore
+instead. With `GOLDLINE_UNSIGNED_RELEASE=true` it applies no signing
+at all and emits `app-release-unsigned.apk`. Those are exactly the
+paths the GitHub release job takes; see the next section.
+
+## Signed release APK (real AdMob ads) — GitHub Actions
+
+The workflow's `goldline-debug-apk` artifact is a DEBUG build, and
+debug builds only ever serve Google's TEST ads: `MainActivity` picks
+the test units whenever `BuildConfig.DEBUG` is true. Real ads need the
+RELEASE build. The workflow's second job, **Build signed release
+APK**, produces it — `assembleRelease` on JDK 17 / Gradle 8.7 — and it
+never fails over signing. It takes one of two paths:
+
+- **Signed path (all four secrets set):** the job signs with the real
+  upload keystore and uploads the installable `app-release.apk` as the
+  **`goldline-release-apk`** artifact. The keystore and its passwords
+  come from four repo secrets — no keystore, password, or base64 value
+  is stored anywhere in this project; the keystore is decoded into the
+  runner's temp directory at build time and exists only for that run.
+- **Unsigned path (any secret missing):** the job still succeeds. It
+  builds the same release APK with NO signing config
+  (`GOLDLINE_UNSIGNED_RELEASE=true`, so Gradle emits
+  `app-release-unsigned.apk` instead of falling back to debug signing)
+  and uploads it as the **`goldline-release-unsigned-apk`** artifact.
+  An unsigned APK cannot be installed or uploaded to a store as-is:
+  sign it locally with the release keystore before distributing it
+  (step 1b below). `BuildConfig.DEBUG` is still false, so once signed
+  it serves real ads exactly like the signed path.
+
+### 1. Add the four secrets to the repo (one time, signed path only)
+
+Repo → **Settings → Secrets and variables → Actions → New repository
+secret**, four times:
+
+| Secret | Value |
+|---|---|
+| `KEYSTORE_BASE64` | The upload keystore file (PKCS12, `.p12`), base64-encoded |
+| `KEYSTORE_PASSWORD` | The keystore (store) password |
+| `KEY_ALIAS` | The key alias inside the keystore |
+| `KEY_PASSWORD` | That key's password |
+
+Make the base64 value from the keystore file with
+`base64 -w0 goldline-keystore.p12` (macOS:
+`base64 -i goldline-keystore.p12`) and paste the output as the
+`KEYSTORE_BASE64` secret. Keep the keystore file itself backed up
+somewhere safe: every future release must be signed with this same
+key, and it cannot be recovered from the repo or from an APK.
+
+The secrets are optional. If any one of them is missing, the release
+job does not fail — it names the missing ones in a warning and takes
+the unsigned path instead. It never silently falls back to a
+debug-signed APK: the signed and unsigned artifacts have different
+names so they cannot be confused.
+
+### 1b. Sign the unsigned APK locally (unsigned path only)
+
+If the run produced **`goldline-release-unsigned-apk`**, download and
+unzip it, then sign `app-release-unsigned.apk` with the release
+keystore on any machine with the Android SDK build-tools (or a JDK)
+installed:
+
+```sh
+# Align first (required before signing):
+zipalign -v -p 4 app-release-unsigned.apk app-release-aligned.apk
+
+# Sign with the release keystore (prompts for the passwords):
+apksigner sign --ks goldline-keystore.p12 --out app-release.apk app-release-aligned.apk
+
+# Confirm the signature:
+apksigner verify --print-certs app-release.apk
+```
+
+(`zipalign` and `apksigner` ship with the Android SDK build-tools;
+with only a JDK, `jarsigner` can sign instead, but `apksigner` is the
+recommended tool for APKs.) The result, `app-release.apk`, is the
+final distributable file — the same signed release build the signed
+path uploads, so it serves real AdMob ads and can be sent to testers
+or uploaded to Amazon Appstore / Samsung Galaxy Store. Every future
+release must be signed with this same keystore: Android and the
+stores reject an update signed with a different key.
+
+### 2. Run the release workflow
+
+Repo → **Actions** → **Build GoldLine APK** → **Run workflow**. Both
+jobs run; the one you want is **Build signed release APK**. It goes
+green either way. Download the artifact from the run's Artifacts
+section: **`goldline-release-apk`** (the signed `app-release.apk`) on
+the signed path, or **`goldline-release-unsigned-apk`** (the
+`app-release-unsigned.apk` from step 1b) on the unsigned path.
+
+### 3. Install the signed APK
+
+**Uninstall the debug APK first.** The release APK is signed with a
+different key, so Android refuses to install it over the debug build
+("App not installed"). Uninstall GoldLine, then tap `app-release.apk`
+and allow "install unknown apps" as usual. This is the same for the
+locally signed APK from step 1b — what matters is the release key, not
+where the signing happened. Note: uninstalling clears the app's
+on-device data — points and bets live on the phone — so the release
+install starts fresh.
+
+Because `BuildConfig.DEBUG` is false in this build, `MainActivity`
+serves GoldLine's real AdMob units — real ads, not Google's test ads.
 
 ## 4. For store upload (Amazon / Samsung / Play)
 
 - Create a real upload keystore once:
   `keytool -genkeypair -keystore goldline-upload.jks -alias goldline -keyalg RSA -keysize 2048 -validity 10000`
-- Point the release `signingConfig` in `android/app/build.gradle` at it,
-  bump `versionCode` / `versionName`, and build an **AAB** for Play:
-  `./gradlew bundleRelease`.
+  (GoldLine's keystore already exists — it is the one behind the repo
+  secrets in "Signed release APK" above; never create a second one.)
+- The release `signingConfig` in `android/app/build.gradle` already
+  reads the keystore from the `GOLDLINE_KEYSTORE_FILE` /
+  `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` environment
+  variables — export them locally (or let the GitHub release job do
+  it), bump `versionCode` / `versionName`, and build an **AAB** for
+  Play: `./gradlew bundleRelease`.
 - Host `android/app-ads.txt` at the root of the developer website domain
   used on the store listings so AdMob can verify it.
 

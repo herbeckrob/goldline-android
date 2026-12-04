@@ -1,6 +1,9 @@
 // GoldLine — Android app module.
 // Complete, compilable module: applicationId, SDK levels, release signing
-// config (debug keystore by default), the AdMob manifest placeholder, and
+// config (the real upload keystore when the GOLDLINE_KEYSTORE_FILE /
+// KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD environment variables are
+// set — the GitHub Actions release job does this from repo secrets — and
+// the debug keystore otherwise), the AdMob manifest placeholder, and
 // the Google Mobile Ads SDK dependency.
 //
 // The AdMob App ID below matches ADMOB_APP_ID_ANDROID in
@@ -28,6 +31,28 @@ android {
         ]
     }
 
+    signingConfigs {
+        release {
+            // Real upload-keystore signing, used only when the keystore
+            // environment is present. The GitHub Actions release job
+            // decodes the keystore from the KEYSTORE_BASE64 repo secret
+            // into a temp file and exports these four variables from the
+            // KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD secrets; a
+            // local build can export the same variables by hand. No
+            // keystore path, password, or key material is ever stored in
+            // this project — when the variables are absent this config
+            // stays empty and the release build type falls back to debug
+            // signing (see below).
+            def keystoreFile = System.getenv("GOLDLINE_KEYSTORE_FILE")
+            if (keystoreFile) {
+                storeFile file(keystoreFile)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Debug builds sign automatically with the debug keystore —
@@ -38,11 +63,20 @@ android {
             minifyEnabled false
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Default: debug signing so `assembleRelease` also produces an
-            // installable APK without a private keystore. For store upload,
-            // create a real upload keystore and point signingConfig at it —
-            // see BUILD-APK.md, step 4.
-            signingConfig signingConfigs.debug
+            // Signed with the real upload keystore when its environment
+            // variables are set (the GitHub Actions release job — that is
+            // the build that serves real AdMob ads, because BuildConfig
+            // .DEBUG is false there). Without them, falls back to debug
+            // signing so `assembleRelease` still produces an installable
+            // APK for testing — EXCEPT when GOLDLINE_UNSIGNED_RELEASE=true
+            // is set (the GitHub release job's no-secrets path): then no
+            // signingConfig is applied at all and Gradle emits the
+            // unsigned app-release-unsigned.apk, to be signed with the
+            // release keystore locally before distribution. See
+            // BUILD-APK.md, "Signed release APK".
+            if (System.getenv("GOLDLINE_UNSIGNED_RELEASE") != "true") {
+                signingConfig System.getenv("GOLDLINE_KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
+            }
         }
     }
 
