@@ -41,9 +41,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * GoldLine native shell — v1.4.
+ * GoldLine native shell — v1.5.
  *
- * v1.4 adds Stripe TEST-mode checkout returns. The Points shop's Buy
+ * v1.4 added Stripe checkout returns (v1.5: live Payment Links). The Points shop's Buy
  * buttons open the pack's Stripe Payment Link inside this WebView
  * (buy.stripe.com navigations stay in-app). After a completed payment
  * Stripe redirects to
@@ -236,7 +236,7 @@ public class MainActivity extends AppCompatActivity {
                 if (host != null && host.equals("appassets.androidplatform.net")) {
                     String path = url.getPath();
                     if (path != null && path.startsWith("/payment-success")) {
-                        // Stripe TEST checkout finished and redirected
+                        // Stripe checkout finished and redirected
                         // back. This URL is not a page — never load it
                         // (it would 404 to a blank screen). Stash it,
                         // reload the app, and hand it to the page,

@@ -71,15 +71,25 @@ for testing and direct-APK distribution.
 ## What's inside
 
 - **App:** `com.herbeck.goldline`, label "GoldLine", minSdk 24,
-  targetSdk 34, version 1.4 (5).
+  targetSdk 34, version 1.5 (6).
 - **Shell:** `MainActivity` — full-screen WebView that serves the bundled
   web app through `WebViewAssetLoader` from the secure https origin
   `https://appassets.androidplatform.net/assets/public/index.html`, with
   the AdMob SDK initialized from the manifest App ID
-  (`ca-app-pub-9091488349828964~7971265338`) and REAL AdMob ads wired
+  (`ca-app-pub-9091488349828964~7971265338`) and AdMob ads wired
   through the `GoldLineAds` JS bridge (native banner under the WebView,
-  preloaded interstitial + rewarded; debug builds use Google's test
-  units, release builds use GoldLine's real units — see ADMOB-SETUP.md).
+  preloaded interstitial + rewarded; release builds use GoldLine's
+  real units — see ADMOB-SETUP.md). The web bundle itself contains NO
+  ads at all: every simulated in-page ad slot (fake banner, fake
+  rewarded card, fake interstitial) was removed in v1.5 — the native
+  SDK units are the only ads that exist.
+- **⚠️ Debug builds can NEVER show real ads:** the GitHub workflow's
+  installable artifact is the DEBUG APK (`assembleDebug`), and
+  `MainActivity` selects Google's official TEST ad units whenever
+  `BuildConfig.DEBUG` is true. So the debug APK only ever serves
+  Google's test ads — that is expected, not a bug. Real ads require
+  the signed RELEASE build (`assembleRelease` / `bundleRelease`),
+  which uses GoldLine's real AdMob units.
 - **Black-screen fix (v1.1):** v1.0 loaded the bundled page from
   `file:///android_asset/...`. A file:// page has an opaque origin, so
   the WebView blocked the app's ES-module bundle on CORS grounds — the
@@ -129,9 +139,11 @@ for testing and direct-APK distribution.
   instantly on reopen while the feed refreshes in the background.
   **Anyone with an older APK must rebuild and reinstall — the fixes are
   in the native shell and the bundled page.**
-- **Stripe test checkout (v1.4):** the Points shop's Buy buttons open
-  the pack's real Stripe TEST-mode Payment Link inside the WebView.
-  After a completed payment Stripe redirects to
+- **Stripe LIVE checkout (v1.5):** the Points shop's Buy buttons open
+  the pack's live Stripe Payment Link inside the WebView (Starter
+  $2.99 / 1,000 pts, Pro $6.99 / 3,000, GOAT $14.99 / 8,000, Ad-Free
+  $4.99 — live account "Goldline", charges enabled). After a completed
+  payment Stripe redirects to
   `https://appassets.androidplatform.net/payment-success?pack=<pack>&session=<id>`;
   `MainActivity` intercepts that navigation (it is not a real page),
   reloads the app, and hands the URL to the page through the
