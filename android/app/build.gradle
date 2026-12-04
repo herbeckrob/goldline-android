@@ -3,8 +3,9 @@
 // config (the real upload keystore when the GOLDLINE_KEYSTORE_FILE /
 // KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD environment variables are
 // set — the GitHub Actions release job does this from repo secrets — and
-// the debug keystore otherwise), the AdMob manifest placeholder, and
-// the Google Mobile Ads SDK dependency.
+// the debug keystore otherwise, EXCEPT when GOLDLINE_UNSIGNED_RELEASE=true,
+// which applies no signing config to the release build type at all), the
+// AdMob manifest placeholder, and the Google Mobile Ads SDK dependency.
 //
 // The AdMob App ID below matches ADMOB_APP_ID_ANDROID in
 // client/src/admob.ts — keep the two in sync.
@@ -41,8 +42,8 @@ android {
             // local build can export the same variables by hand. No
             // keystore path, password, or key material is ever stored in
             // this project — when the variables are absent this config
-            // stays empty and the release build type falls back to debug
-            // signing (see below).
+            // stays empty and is never applied to the release build type
+            // on the unsigned path (see buildTypes below).
             def keystoreFile = System.getenv("GOLDLINE_KEYSTORE_FILE")
             if (keystoreFile) {
                 storeFile file(keystoreFile)
@@ -63,19 +64,30 @@ android {
             minifyEnabled false
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Signed with the real upload keystore when its environment
-            // variables are set (the GitHub Actions release job — that is
-            // the build that serves real AdMob ads, because BuildConfig
-            // .DEBUG is false there). Without them, falls back to debug
-            // signing so `assembleRelease` still produces an installable
-            // APK for testing — EXCEPT when GOLDLINE_UNSIGNED_RELEASE=true
-            // is set (the GitHub release job's no-secrets path): then no
-            // signingConfig is applied at all and Gradle emits the
-            // unsigned app-release-unsigned.apk, to be signed with the
-            // release keystore locally before distribution. See
-            // BUILD-APK.md, "Signed release APK".
-            if (System.getenv("GOLDLINE_UNSIGNED_RELEASE") != "true") {
-                signingConfig System.getenv("GOLDLINE_KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
+            // Exactly one of three mutually exclusive branches assigns
+            // this build type's signing config:
+            //   1. GOLDLINE_UNSIGNED_RELEASE=true (the GitHub release
+            //      job's no-secrets path): signingConfig is explicitly
+            //      set to null — NO signing config at all — so Gradle
+            //      emits the genuinely unsigned app-release-unsigned.apk,
+            //      to be signed with the release keystore locally before
+            //      distribution. See BUILD-APK.md, "Signed release APK".
+            //      The debug-signing fallback in branch 3 cannot apply
+            //      here: it sits in the final else of this same if/else
+            //      chain, which branch 1's condition excludes.
+            //   2. GOLDLINE_KEYSTORE_FILE set (the GitHub release job
+            //      with secrets): signed with the real upload keystore
+            //      (signingConfigs.release above) — that is the build
+            //      that serves real AdMob ads, because BuildConfig.DEBUG
+            //      is false there.
+            //   3. Otherwise (local testing only): debug signing, so
+            //      `assembleRelease` still produces an installable APK.
+            if (System.getenv("GOLDLINE_UNSIGNED_RELEASE") == "true") {
+                signingConfig null
+            } else if (System.getenv("GOLDLINE_KEYSTORE_FILE")) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
             }
         }
     }
