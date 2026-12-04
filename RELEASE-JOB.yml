@@ -1,0 +1,116 @@
+  release:
+    name: Build signed release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Provides a Gradle 8.7 install (used to bootstrap the wrapper
+      # below) and turns on Gradle build/dependency caching.
+      - name: Set up Gradle 8.7 with caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      # The project ships gradle/wrapper/gradle-wrapper.properties but not
+      # the wrapper jar/scripts (they are generated files). Generate them
+      # once here so ./gradlew exists for the build steps.
+      - name: Generate the Gradle wrapper if missing
+        working-directory: android
+        run: |
+          if [ ! -f gradlew ] || [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            gradle wrapper --gradle-version 8.7
+          fi
+          chmod +x gradlew
+
+      # Detect whether all four signing secrets are set. Missing
+      # secrets do NOT fail this job: they switch it to the unsigned
+      # path below, so the release build always produces an artifact.
+      # (Signing is never silently faked with the debug key — the two
+      # paths produce differently named artifacts so they cannot be
+      # confused.)
+      - name: Check whether the signing secrets are set
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$KEYSTORE_BASE64" ] && missing="$missing KEYSTORE_BASE64"
+          [ -z "$KEYSTORE_PASSWORD" ] && missing="$missing KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && missing="$missing KEY_ALIAS"
+          [ -z "$KEY_PASSWORD" ] && missing="$missing KEY_PASSWORD"
+          if [ -z "$missing" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "All four signing secrets are set — building the signed release APK (artifact goldline-release-apk)."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets not set (missing:$missing) — building the UNSIGNED release APK instead (artifact goldline-release-unsigned-apk). Sign it with the release keystore locally before installing or distributing it; see BUILD-APK.md, 'Signed release APK'."
+          fi
+
+      # Decode the PKCS12 keystore from the KEYSTORE_BASE64 secret into
+      # the runner's temp directory. It exists only for this run; the
+      # base64 value and the decoded file never touch the repo.
+      - name: Decode the signing keystore
+        if: steps.signing.outputs.available == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/goldline-keystore.p12"
+          ls -l "$RUNNER_TEMP/goldline-keystore.p12"
+
+      # assembleRelease with the keystore environment exported:
+      # android/app/build.gradle's signingConfigs.release reads
+      # GOLDLINE_KEYSTORE_FILE / KEYSTORE_PASSWORD / KEY_ALIAS /
+      # KEY_PASSWORD and signs app-release.apk with the real key.
+      # BuildConfig.DEBUG is false in this build, so MainActivity
+      # serves GoldLine's real AdMob units, not Google's test units.
+      - name: Build the signed release APK
+        if: steps.signing.outputs.available == 'true'
+        working-directory: android
+        env:
+          GOLDLINE_KEYSTORE_FILE: ${{ runner.temp }}/goldline-keystore.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+
+      - name: Upload the signed release APK
+        if: steps.signing.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldline-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      # No-secrets path: assembleRelease with NO signing config.
+      # GOLDLINE_UNSIGNED_RELEASE=true tells android/app/build.gradle
+      # to apply no signingConfig to the release build type at all
+      # (instead of its debug-signing fallback), so Gradle emits
+      # app-release-unsigned.apk. BuildConfig.DEBUG is still false,
+      # so this is the real release build — it just carries no
+      # signature yet. Sign it with the release keystore locally
+      # before installing or distributing it (BUILD-APK.md).
+      - name: Build the unsigned release APK
+        if: steps.signing.outputs.available != 'true'
+        working-directory: android
+        env:
+          GOLDLINE_UNSIGNED_RELEASE: "true"
+        run: ./gradlew assembleRelease
+
+      - name: Upload the unsigned release APK
+        if: steps.signing.outputs.available != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldline-release-unsigned-apk
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
