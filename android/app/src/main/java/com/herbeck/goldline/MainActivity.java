@@ -36,12 +36,14 @@ import com.google.android.gms.ads.MobileAds;
  * (client/src/admob.ts in the source project); the AdMob SDK is
  * initialized here with the App ID declared in AndroidManifest.xml.
  *
- * Known limit, stated honestly in BUILD-APK.md: the bundled web build
- * fetches its game data from the GoldLine backend at the relative path
- * "./actions". That backend is not bundled in the APK, so in the
- * installed app those calls fail and the web layer shows its designed
- * "Couldn't reach the GoldLine servers" screen with a Retry button —
- * never a silent black screen.
+ * Live data: since v1.2 the web layer detects this appassets origin
+ * and runs its on-device engine (client/src/localEngine.ts), which
+ * fetches games, scores, status, and lines directly from the live ESPN
+ * feed — ESPN's API sends Access-Control-Allow-Origin: *, so the
+ * WebView may call it — and keeps points/bets on the phone in
+ * localStorage, settling them from real finals. The installed app
+ * therefore shows the same real live slate as the web version with no
+ * GoldLine server involved.
  */
 public class MainActivity extends AppCompatActivity {
 

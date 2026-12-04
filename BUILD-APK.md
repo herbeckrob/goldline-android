@@ -71,7 +71,7 @@ for testing and direct-APK distribution.
 ## What's inside
 
 - **App:** `com.herbeck.goldline`, label "GoldLine", minSdk 24,
-  targetSdk 34, version 1.1 (2).
+  targetSdk 34, version 1.2 (3).
 - **Shell:** `MainActivity` — full-screen WebView that serves the bundled
   web app through `WebViewAssetLoader` from the secure https origin
   `https://appassets.androidplatform.net/assets/public/index.html`, with
@@ -92,11 +92,15 @@ for testing and direct-APK distribution.
 - **Icons:** `ic_launcher` / `ic_launcher_round` PNGs at all densities in
   `app/src/main/res/mipmap-*`, generated from the gold coin + lightning
   artwork; a 512×512 store icon is at `android/play-store-icon-512.png`.
-- **Note:** the bundled web build talks to the GoldLine backend for live
-  games, points, and bets at the relative path `./actions`. That backend
-  is not bundled in the APK and is not reachable from the appassets
-  origin, so an installed APK currently lands on the app's designed
-  "Couldn't reach the GoldLine servers" screen (with Retry) instead of
-  live data — and, since v1.1, never on a black screen. Making the
-  installed app fully live needs the backend reachable from the app at a
-  real https URL, which is a separate step from this shell fix.
+- **Live data in the app (v1.2):** the GoldLine backend is not bundled
+  in the APK, so the web layer detects the appassets origin and switches
+  to its on-device engine (`client/src/localEngine.ts`). It fetches
+  games, scores, status, and lines directly from the same live ESPN
+  feed the server uses (ESPN's API allows cross-origin reads), refreshes
+  on the same 90-second cadence, and keeps points, bets, quests, and the
+  rest of the game in the phone's localStorage, settling bets from real
+  final scores and box scores. The installed app shows the real live
+  slate — no server, no account. Points and bets live on the device
+  only: uninstalling the app clears them, and they don't sync with the
+  web version. **Anyone with a v1.0 or v1.1 APK installed must rebuild
+  and reinstall to get live data.**
