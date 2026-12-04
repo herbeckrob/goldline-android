@@ -71,13 +71,15 @@ for testing and direct-APK distribution.
 ## What's inside
 
 - **App:** `com.herbeck.goldline`, label "GoldLine", minSdk 24,
-  targetSdk 34, version 1.2 (3).
+  targetSdk 34, version 1.3 (4).
 - **Shell:** `MainActivity` — full-screen WebView that serves the bundled
   web app through `WebViewAssetLoader` from the secure https origin
   `https://appassets.androidplatform.net/assets/public/index.html`, with
   the AdMob SDK initialized from the manifest App ID
-  (`ca-app-pub-9091488349828964~7971265338`). Ad unit IDs live in the web
-  layer's central config (`client/src/admob.ts`).
+  (`ca-app-pub-9091488349828964~7971265338`) and REAL AdMob ads wired
+  through the `GoldLineAds` JS bridge (native banner under the WebView,
+  preloaded interstitial + rewarded; debug builds use Google's test
+  units, release builds use GoldLine's real units — see ADMOB-SETUP.md).
 - **Black-screen fix (v1.1):** v1.0 loaded the bundled page from
   `file:///android_asset/...`. A file:// page has an opaque origin, so
   the WebView blocked the app's ES-module bundle on CORS grounds — the
@@ -104,3 +106,26 @@ for testing and direct-APK distribution.
   only: uninstalling the app clears them, and they don't sync with the
   web version. **Anyone with a v1.0 or v1.1 APK installed must rebuild
   and reinstall to get live data.**
+- **Still-broken-on-device fix (v1.3):** v1.2's APK contained every file
+  and the same bundle booted fine in desktop tests, yet the installed
+  app still never started on a real phone. Two device-level causes were
+  found and both are fixed. (1) The bundled page loads its app bundle as
+  an ES module in CORS mode, and `WebViewAssetLoader` responses carry
+  no CORS headers, so the WebView could refuse the script. v1.3 removes
+  the request entirely — `android/sync-web.sh` now inlines the JS bundle
+  and CSS into the bundled `index.html` (`android/inline-web.mjs`), so
+  the app needs no external script or stylesheet at all — and
+  `MainActivity` additionally adds `Access-Control-Allow-Origin: *` to
+  every asset-loader response as a second layer. (2) The shell used
+  `WebViewClientCompat` with an `android.webkit.WebResourceError`
+  override — a signature that does not compile against the Compat
+  client (it failed two CI builds and was hand-patched only in the
+  GitHub repo, never in this source). The shell now uses the plain
+  `WebViewClient` (minSdk 24 covers the API-23 callback), so this
+  source compiles exactly as shipped. The shell also logs the page's
+  console messages to logcat (`GoldLine` tag) so a failed boot is
+  diagnosable. The on-device engine also got faster: league boards and
+  prop summaries are fetched in parallel and a cached slate renders
+  instantly on reopen while the feed refreshes in the background.
+  **Anyone with an older APK must rebuild and reinstall — the fixes are
+  in the native shell and the bundled page.**
