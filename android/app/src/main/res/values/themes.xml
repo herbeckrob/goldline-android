@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark teal GoldLine theme — matches the web app palette (#04161d). -->
+    <style name="Theme.GoldLine" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#04161d</item>
+        <item name="android:statusBarColor">#041e29</item>
+        <item name="android:navigationBarColor">#03141c</item>
+        <item name="colorPrimary">#2fe0b8</item>
+        <item name="colorAccent">#f2b33d</item>
+    </style>
+</resources>

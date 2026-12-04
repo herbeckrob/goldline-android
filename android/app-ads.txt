@@ -1,0 +1,11 @@
+# app-ads.txt — AdMob authorized-sellers file for GoldLine
+#
+# Publisher ID for the herbeckrob@gmail.com AdMob account is set below
+# (pub-9091488349828964; same account as ADMOB_PUBLISHER_ID
+# ca-app-pub-9091488349828964 in client/src/admob.ts).
+#
+# Host THIS file at the root of the developer website domain registered
+# in the store listings, e.g. https://your-domain/app-ads.txt — app
+# stores and AdMob crawl it there. f08c47fec0942fa0 is Google's fixed
+# certification authority ID for app-ads.txt lines; do not change it.
+google.com, pub-9091488349828964, DIRECT, f08c47fec0942fa0

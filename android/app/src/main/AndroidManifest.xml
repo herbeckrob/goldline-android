@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  GoldLine — Android manifest for the native app build.
+
+  The AdMob Application ID is NOT hard-coded here. It is injected from the
+  ${adMobAppId} Gradle placeholder in android/app/build.gradle. The same
+  value lives in client/src/admob.ts as ADMOB_APP_ID_ANDROID — keep in sync.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- AdMob + the live ESPN feed need network access. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.GoldLine"
+        android:usesCleartextTraffic="false">
+
+        <!-- AdMob Application ID — injected from build.gradle (adMobAppId). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${adMobAppId}" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

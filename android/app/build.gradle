@@ -1,0 +1,60 @@
+// GoldLine — Android app module.
+// Complete, compilable module: applicationId, SDK levels, release signing
+// config (debug keystore by default), the AdMob manifest placeholder, and
+// the Google Mobile Ads SDK dependency.
+//
+// The AdMob App ID below matches ADMOB_APP_ID_ANDROID in
+// client/src/admob.ts — keep the two in sync.
+
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.herbeck.goldline'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.herbeck.goldline'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+
+        // AdMob Application ID placeholder, consumed by AndroidManifest.xml
+        // as ${adMobAppId} (com.google.android.gms.ads.APPLICATION_ID).
+        manifestPlaceholders = [
+            adMobAppId: "ca-app-pub-9091488349828964~7971265338"
+        ]
+    }
+
+    buildTypes {
+        debug {
+            // Debug builds sign automatically with the debug keystore —
+            // the resulting APK installs on any device with USB debugging
+            // or via file transfer ("install unknown apps").
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Default: debug signing so `assembleRelease` also produces an
+            // installable APK without a private keystore. For store upload,
+            // create a real upload keystore and point signingConfig at it —
+            // see BUILD-APK.md, step 4.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    // Google Mobile Ads SDK (AdMob). 23.6.0 is a known published release;
+    // check developers.google.com/admob/android/sdk for the latest.
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
+}
