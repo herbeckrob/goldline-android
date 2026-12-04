@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract project ZIP
         run: |
+          rm -rf android
           unzip -o goldline-android.zip
           rm goldline-android.zip
       - name: Commit extracted project files
@@ -21,5 +22,5 @@ jobs:
           git config user.email "herbeckrob@gmail.com"
           git checkout -- .github/workflows
           git add -A
-          git commit -m "Add GoldLine Android project files" || echo "Nothing to commit"
+          git commit -m "Replace GoldLine Android project with fixed v1.1" || echo "Nothing to commit"
           git push
