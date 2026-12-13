@@ -23,8 +23,8 @@ GoldLine is sports betting the way it should be: all the thrill, none of the los
 ## Details
 
 - **Price:** Free
-- **Package:** com.goldline.app
-- **Version:** v1.5
+- **Package:** com.goldline.sports
+- **Version:** v1.6
 - **Privacy policy:** https://muse.ai/s/goldline-privacy-policy-xrw78xt4iixnxjd/3Us-pjcsbvuiNL6mdzStE6ifZ0WNe-qOm9q4Xo2R_Yw
 - **Support:** herbeckrob@gmail.com
 
